@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requirePermission } from "@/lib/api-auth";
+import { getAssignedProjectIds, requirePermission } from "@/lib/api-auth";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { Contact, Milestone, RecentUpdate } from "@/types/project";
 import { MilestoneSortable, UpdateSortable } from "@/types/database";
@@ -7,8 +7,11 @@ import { MilestoneSortable, UpdateSortable } from "@/types/database";
 // GET - Obtener todos los proyectos
 export async function GET() {
   try {
+    const { error: authError, session } = await requirePermission('projects', 'view');
+    if (authError) return authError;
+
     // Obtener todos los proyectos con sus relaciones
-    const { data: projects, error } = await supabaseAdmin
+    let query = supabaseAdmin
       .from('projects')
       .select(`
         *,
@@ -19,6 +22,13 @@ export async function GET() {
         project_updates (*)
       `)
       .order('created_at', { ascending: false });
+
+    // Un cliente solo ve los proyectos que tiene asignados
+    if (session!.role === 'client') {
+      query = query.in('id', await getAssignedProjectIds(session!.userId));
+    }
+
+    const { data: projects, error } = await query;
 
     if (error) {
       return NextResponse.json(

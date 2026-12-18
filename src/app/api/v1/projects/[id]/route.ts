@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requirePermission } from "@/lib/api-auth";
+import { getAssignedProjectIds, requirePermission } from "@/lib/api-auth";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 // Interfaces for Database Types
@@ -100,6 +100,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { error: authError, session } = await requirePermission('projects', 'view');
+    if (authError) return authError;
+
     const { id } = await params;
 
     // Obtener el proyecto con sus relaciones
@@ -123,6 +126,14 @@ export async function GET(
       );
     }
     
+    // Un cliente solo ve los proyectos que tiene asignados
+    if (session!.role === 'client' && !(await getAssignedProjectIds(session!.userId)).includes(data.id)) {
+      return NextResponse.json(
+        { success: false, error: 'Proyecto no encontrado' },
+        { status: 404 }
+      );
+    }
+
     // Cast data to DBProject to ensure type safety in map/sort operations
     const project = data as unknown as DBProject;
 

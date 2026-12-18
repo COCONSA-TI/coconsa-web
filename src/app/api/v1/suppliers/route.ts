@@ -3,11 +3,14 @@ import { requireSupplierCatalogAccess, requireSupplierCreation } from '@/lib/api
 import { supabaseAdmin } from '@/lib/supabase/server';
 import { z } from 'zod';
 
+// Código de PostgreSQL para una restricción única violada (suppliers.rfc)
+const UNIQUE_VIOLATION = '23505';
+
 // Esquema de validación usando Zod (buenas prácticas)
 const supplierSchema = z.object({
   commercial_name: z.string().min(2, 'El nombre comercial requiere al menos 2 caracteres'),
   social_reason: z.string().min(2, 'La razón social requiere al menos 2 caracteres'),
-  rfc: z.string().min(3, 'El RFC o identificador es requerido').max(50, 'El RFC no puede exceder 50 caracteres').toUpperCase(),
+  rfc: z.string().trim().min(3, 'El RFC o identificador es requerido').max(50, 'El RFC no puede exceder 50 caracteres').toUpperCase(),
   address: z.string().nullable().optional(),
   phone: z.string().nullable().optional(),
   clabe: z.string().min(4, 'La CLABE o identificador es requerido').max(30, 'La CLABE no puede exceder 30 caracteres'),
@@ -57,18 +60,22 @@ export async function POST(request: Request) {
     // Sanitización y validación con Zod
     const validatedData = supplierSchema.parse(body);
 
-    // Utilizando UPSERT: Si el RFC ya existe, lo actualiza, de lo contrario lo crea
-    // Tal cual lo solicitado en la query SQL del usuario
+    // Solo alta: un RFC existente se rechaza para que nadie sobrescriba la CLABE de otro proveedor.
+    // Los cambios se hacen con PUT /suppliers/[id], restringido a administradores y jefes.
     const { data: supplier, error } = await supabaseAdmin
       .from('suppliers')
-      .upsert(validatedData, {
-        onConflict: 'rfc',
-      })
+      .insert(validatedData)
       .select()
       .single();
 
+    if (error?.code === UNIQUE_VIOLATION) {
+      return NextResponse.json({
+        error: 'Ya existe un proveedor con ese RFC. Para cambiar sus datos, pide a un administrador o jefe de departamento que lo edite.'
+      }, { status: 409 });
+    }
+
     if (error) {
-      console.error('[Suppliers POST] Upsert error:', error);
+      console.error('[Suppliers POST] Insert error:', error);
       // Extraer error si se viola alguna restricción de base de datos extra
       return NextResponse.json({ error: 'Error al guardar el proveedor. ' + error.message }, { status: 500 });
     }

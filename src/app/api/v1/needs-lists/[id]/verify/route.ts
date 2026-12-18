@@ -2,6 +2,17 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/server';
 import { getSession } from '@/lib/auth';
 
+async function isDirectionHead(userId: string): Promise<boolean> {
+  const { data: user } = await supabaseAdmin
+    .from('users')
+    .select('is_department_head, department:departments(code)')
+    .eq('id', userId)
+    .single();
+
+  const department = Array.isArray(user?.department) ? user.department[0] : user?.department;
+  return Boolean(user?.is_department_head) && department?.code === 'direccion';
+}
+
 /**
  * POST /api/v1/needs-lists/[id]/verify
  * Maneja el flujo de estado de las comprobaciones de gastos:
@@ -52,12 +63,24 @@ export async function POST(
     // Verificar que la lista existe y tiene el status esperado antes de actualizar
     const { data: currentList, error: fetchError } = await supabaseAdmin
       .from('needs_lists')
-      .select('id, status, total, deposit_amount')
+      .select('id, status, total, deposit_amount, applicant_id')
       .eq('id', needsListId)
       .single();
 
     if (fetchError || !currentList) {
       return NextResponse.json({ success: false, error: 'Lista no encontrada' }, { status: 404 });
+    }
+
+    // Enviar y reabrir le toca al solicitante; aceptar y rechazar, a Dirección o a un admin
+    const isAllowed = action === 'submit' || action === 'reopen'
+      ? currentList.applicant_id === session.userId
+      : session.role === 'admin' || await isDirectionHead(session.userId);
+
+    if (!isAllowed) {
+      return NextResponse.json({
+        success: false,
+        error: 'No tienes permiso para realizar esta acción en la comprobación',
+      }, { status: 403 });
     }
 
     if (!currentStatusConditions.includes(currentList.status)) {

@@ -162,6 +162,20 @@ export async function requireSupplierEdit() {
 }
 
 /**
+ * IDs internos (projects.id) de los proyectos asignados a un usuario con rol client
+ */
+export async function getAssignedProjectIds(userId: string): Promise<string[]> {
+  const { data, error } = await supabaseAdmin
+    .from('user_projects')
+    .select('project_id')
+    .eq('user_id', userId);
+
+  if (error) throw error;
+
+  return (data || []).map((link) => link.project_id);
+}
+
+/**
  * Helper para obtener usuario con verificación de autenticación
  */
 export async function getAuthenticatedUser() {

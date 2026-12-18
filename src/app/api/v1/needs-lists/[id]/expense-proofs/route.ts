@@ -12,6 +12,11 @@ export async function GET(
 ) {
   try {
     const { id: needsListId } = await params;
+    const session = await getSession();
+
+    if (!session) {
+      return NextResponse.json({ success: false, error: 'No autorizado' }, { status: 401 });
+    }
 
     const { data: proofs, error } = await supabaseAdmin
       .from('expense_proofs')
@@ -26,7 +31,8 @@ export async function GET(
       .order('created_at', { ascending: true });
 
     if (error) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+      console.error('Error consultando expense_proofs:', error);
+      return NextResponse.json({ success: false, error: 'Error al obtener las comprobaciones' }, { status: 500 });
     }
 
     return NextResponse.json({ success: true, proofs });
