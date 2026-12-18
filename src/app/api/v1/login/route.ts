@@ -68,6 +68,7 @@ export async function POST(request: Request) {
         id, 
         email, 
         password_hash,
+        is_active,
         roles (
           name
         )
@@ -85,6 +86,14 @@ export async function POST(request: Request) {
     const passwordMatch = await bcrypt.compare(password, user.password_hash);
     
     if (!passwordMatch) {
+      return NextResponse.json(
+        { error: "Credenciales incorrectas" },
+        { status: 401 }
+      );
+    }
+
+    // Mismo mensaje que con credenciales incorrectas, para no revelar que la cuenta existe
+    if (user.is_active === false) {
       return NextResponse.json(
         { error: "Credenciales incorrectas" },
         { status: 401 }

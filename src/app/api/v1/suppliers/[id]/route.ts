@@ -6,7 +6,7 @@ import { z } from 'zod';
 const supplierSchema = z.object({
   commercial_name: z.string().min(2, 'El nombre comercial requiere al menos 2 caracteres'),
   social_reason: z.string().min(2, 'La razón social requiere al menos 2 caracteres'),
-  rfc: z.string().min(3, 'El RFC o identificador es requerido').max(50, 'El RFC no puede exceder 50 caracteres').toUpperCase(),
+  rfc: z.string().trim().min(3, 'El RFC o identificador es requerido').max(50, 'El RFC no puede exceder 50 caracteres').toUpperCase(),
   address: z.string().nullable().optional(),
   phone: z.string().nullable().optional(),
   clabe: z.string().min(4, 'La CLABE o identificador es requerido').max(30, 'La CLABE no puede exceder 30 caracteres'),

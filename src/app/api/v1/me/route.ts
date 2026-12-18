@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { deleteSession, getSession } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { UserRoleRelation } from "@/types/database";
 
@@ -8,6 +8,8 @@ export async function GET() {
     const session = await getSession();
     
     if (!session) {
+      // Limpia la cookie de un usuario dado de baja; si no, el middleware lo regresa de /login al panel
+      await deleteSession();
       return NextResponse.json(
         { error: "No autorizado" },
         { status: 401 }

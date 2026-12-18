@@ -89,7 +89,27 @@ export async function createSession(userId: string, email: string, role?: string
 export async function getSession() {
   const session = (await cookies()).get('session')?.value;
   if (!session) return null;
-  return await decrypt(session);
+
+  const payload = await decrypt(session);
+  if (!payload) return null;
+
+  // Un usuario dado de baja pierde el acceso aunque su token siga vigente.
+  // Import dinámico: el middleware usa este archivo y no necesita el cliente de base de datos.
+  const { supabaseAdmin } = await import('@/lib/supabase/server');
+  const { data: user, error } = await supabaseAdmin
+    .from('users')
+    .select('is_active')
+    .eq('id', payload.userId)
+    .maybeSingle();
+
+  if (error) {
+    console.error('[auth] No se pudo verificar el estado del usuario:', error.message);
+    return null;
+  }
+
+  if (!user || user.is_active === false) return null;
+
+  return payload;
 }
 
 export async function deleteSession() {

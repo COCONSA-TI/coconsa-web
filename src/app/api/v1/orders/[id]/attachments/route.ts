@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requirePermission } from '@/lib/api-auth';
 import { supabaseAdmin } from '@/lib/supabase/server';
 
 const DEFAULT_ATTACHMENT_BUCKETS = ['order-attachment', 'order-attachments'];
@@ -57,6 +58,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { error: authError } = await requirePermission('orders', 'view');
+    if (authError) return authError;
+
     const { id } = await params;
 
     const { data: attachments, error } = await supabaseAdmin
